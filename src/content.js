@@ -337,6 +337,85 @@
     }
   }
 
+  // ---------- Reload button in the comments header ----------
+  // Sits between the comment count and "Sort by" and is drawn like "Sort by" (24px icon, 8px gap,
+  // 14px Medium label). page.js runs the active sort's own command again, so only the comments
+  // reload; the icon spins until they are back. YouTube can re-render the header, so the button is
+  // put back on each pass and the busy state lives here, not on the element.
+  const RELOAD_ICON = 'M3 2a1 1 0 00-1 1v6h6a1 1 0 000-2H5.757a8 8 0 11-1.485 7.07 1 1 0 10-1.931.517 10.002 10.002 0 0018.093 2.782A9.999 9.999 0 004 6V3a1 1 0 00-1-1Z';
+  const MIN_SPIN_MS = 700; // a reload that answers at once still reads as one turn of the icon
+  let reloadBusy = false, reloadStarted = 0, reloadUnavailableFor = null, reloadTimer = null;
+
+  function makeReloadButton() {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'tt-reload';
+    b.setAttribute('aria-label', 'Reload comments');
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS(svgNS, 'path');
+    path.setAttribute('d', RELOAD_ICON); // YouTube's rounded "replay" arrow, mirrored to turn clockwise
+    path.setAttribute('transform', 'matrix(-1 0 0 1 24 0)');
+    svg.appendChild(path);
+    const label = document.createElement('span');
+    label.className = 'tt-reload-label';
+    label.textContent = 'Reload';
+    const tip = document.createElement('span');
+    tip.className = 'tt-reload-tip';
+    tip.setAttribute('aria-hidden', 'true');
+    tip.textContent = 'Reload comments';
+    b.append(svg, label, tip);
+    b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); reloadComments(); });
+    return b;
+  }
+
+  function paintReloadButton(b) {
+    const disabled = reloadUnavailableFor === videoId();
+    b.toggleAttribute('tt-busy', reloadBusy);
+    b.setAttribute('aria-busy', String(reloadBusy));
+    b.setAttribute('aria-disabled', String(disabled || reloadBusy));
+    b.toggleAttribute('tt-disabled', disabled && !reloadBusy);
+  }
+
+  function setupReloadButton() {
+    const header = isWatch() && S.reloadButton ? document.querySelector('ytd-comments ytd-comments-header-renderer') : null;
+    const sortMenu = header && header.querySelector('#sort-menu');
+    for (const b of document.querySelectorAll('.tt-reload')) if (!sortMenu || b.nextElementSibling !== sortMenu) b.remove();
+    if (!sortMenu) return;
+    let b = sortMenu.previousElementSibling;
+    if (!b || !b.classList.contains('tt-reload')) { b = makeReloadButton(); sortMenu.before(b); }
+    paintReloadButton(b);
+  }
+
+  function reloadComments() {
+    if (reloadBusy || reloadUnavailableFor === videoId()) return;
+    reloadBusy = true;
+    reloadStarted = performance.now();
+    clearTimeout(reloadTimer);
+    reloadTimer = setTimeout(() => finishReload(false), 20000); // page.js gives up at 15 s
+    setupReloadButton();
+    document.dispatchEvent(new CustomEvent('tt-reload-comments'));
+  }
+
+  function finishReload(ok, unavailable) {
+    if (!reloadBusy) return;
+    clearTimeout(reloadTimer);
+    if (unavailable) reloadUnavailableFor = videoId();
+    // The threads keep their elements and get new comments, so the passes must run again.
+    commentsVersion++;
+    schedule();
+    const wait = Math.max(0, MIN_SPIN_MS - (performance.now() - reloadStarted));
+    reloadTimer = setTimeout(() => { reloadBusy = false; setupReloadButton(); }, wait);
+  }
+
+  document.addEventListener('tt-comments-reloaded', e => {
+    let r = {};
+    try { r = JSON.parse(e.detail); } catch {}
+    finishReload(!!r.ok, !!r.unavailable);
+  });
+
   function likeCount(thread) {
     const el = thread.querySelector('#vote-count-middle');
     if (!el) return 0;
@@ -618,6 +697,7 @@
     enforceCinema();
     filterHome();
     setupComments();
+    setupReloadButton();
     sortComments();
     markCopies();
     updateMini();

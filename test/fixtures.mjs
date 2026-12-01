@@ -94,11 +94,17 @@ body{margin:0} #player-container-outer{height:400px} #below{height:3000px}
   </div></div>
   <div id="columns"><div id="primary"><div id="below">
     <ytd-comments id="comments">
-      <ytd-comments-header-renderer><div id="sort-menu"><tp-yt-paper-listbox role="listbox" tabindex="0">
-        ${sortItem('sort-top', 'Top', 'Show featured comments', true)}
-        ${sortItem('sort-new', 'Newest', 'Show recent comments, including potential spam', false)}
-        <dom-repeat id="repeat"><template></template></dom-repeat>
-      </tp-yt-paper-listbox></div></ytd-comments-header-renderer>
+      <ytd-comments-header-renderer><div id="title" style="display:flex;align-items:center">
+        <div id="leading-section" style="display:flex"><h2 id="count" style="margin:0 32px 0 0;font:700 20px/28px Roboto,Arial,sans-serif"><span>78</span><span> Comments</span></h2></div>
+        <div id="additional-section" style="display:flex"><span id="sort-menu" style="display:block"><yt-sort-filter-sub-menu-renderer>
+          <span id="sort-label" style="display:inline-block;height:24px;font:500 14px/22px Roboto,Arial,sans-serif">Sort by</span>
+          <tp-yt-paper-listbox role="listbox" tabindex="0">
+            ${sortItem('sort-top', 'Top', 'Show featured comments', true)}
+            ${sortItem('sort-new', 'Newest', 'Show recent comments, including potential spam', false)}
+            <dom-repeat id="repeat"><template></template></dom-repeat>
+          </tp-yt-paper-listbox>
+        </yt-sort-filter-sub-menu-renderer></span></div>
+      </div></ytd-comments-header-renderer>
       <ytd-item-section-renderer><div id="contents">
         ${thread('c5', '5')}${thread('c1200', '1.2K', 'Now THIS is racing! That triple overtake was incredible. Max is the GOAT', '6 hours ago')}${thread('c30', '30')}${thread('c0', '')}
         ${thread('copy', '2.5K', 'Now THIS is racing! That triple overtake was incredible. Max is the GOAT ....', '5 hours ago')}
@@ -119,6 +125,25 @@ body{margin:0} #player-container-outer{height:400px} #below{height:3000px}
     { title: 'Top', serviceEndpoint: { continuationCommand: { token: 'TOP' } } },
     { title: 'Newest', serviceEndpoint: { continuationCommand: { token: 'NEWEST' } } },
   ] } } };
+  // Like YouTube (Dec 2026): the sort menu's own data says which option is active.
+  const sortData = { subMenuItems: [
+    { title: 'Top', selected: true, serviceEndpoint: { continuationCommand: { token: 'TOP' } } },
+    { title: 'Newest', selected: false, serviceEndpoint: { continuationCommand: { token: 'NEWEST' } } },
+  ] };
+  document.querySelector('yt-sort-filter-sub-menu-renderer').data = sortData;
+  // Like YouTube: each thread element holds its comment's data object.
+  for (const t of document.querySelectorAll('ytd-comment-thread-renderer')) t.data = { id: t.id };
+  // Like YouTube's command handler running a sort's continuation: the request goes out and the
+  // same thread elements get new data objects (here after 300 ms). window.beforeReload lets a test
+  // change what the "server" sends back.
+  window.reloadCalls = [];
+  if (!location.search.includes('nohandler')) document.querySelector('ytd-app').handleCommandWithCommandHandler = (ep, el) => {
+    window.reloadCalls.push([ep.continuationCommand.token, el.tagName.toLowerCase()]);
+    setTimeout(() => {
+      if (window.beforeReload) { window.beforeReload(); window.beforeReload = null; }
+      for (const t of document.querySelectorAll('ytd-comment-thread-renderer')) t.data = { id: t.id, reloaded: window.reloadCalls.length };
+    }, 300);
+  };
   // Like YouTube: the starting layout comes from ytcfg; the size button toggles it.
   // Narrow window: single column, YouTube hides the theater button and ignores the start mode.
   const narrow = location.search.includes('narrow');
@@ -132,6 +157,8 @@ body{margin:0} #player-container-outer{height:400px} #below{height:3000px}
     const a = [...listbox.children].find(x => x.contains(e.target));
     if (!a) return;
     for (const x of listbox.children) { x.classList.toggle('iron-selected', x === a); x.setAttribute('aria-selected', String(x === a)); }
+    const i = [...listbox.children].indexOf(a);
+    sortData.subMenuItems.forEach((it, k) => { it.selected = k === i; });
     window.sortClicks = (window.sortClicks || []).concat(a.id || a.className);
   });
   const p = document.getElementById('movie_player');
