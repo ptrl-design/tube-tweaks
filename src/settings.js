@@ -10,6 +10,7 @@
     hidePaidPromo: true, // "Includes paid promotion" banner on the player
     popularSort: true,
     defaultSort: 'popular', // 'top' | 'newest' | 'popular'
+    reloadButton: true, // "Reload" button next to Sort by in the comments header
     hideCopies: true, // comments that repeat an earlier comment word for word (spam bots)
     miniPlayer: true,
     hideShorts: true,

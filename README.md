@@ -11,6 +11,7 @@
 | Hide “Includes paid promotion” | Hides the paid-promotion label YouTube shows at the top of the player for the first seconds of sponsored videos (it is a link to a help page and easy to click by mistake). |
 | Add “Most popular” sort | Adds a **Most popular** option to the comment sort menu that orders comments by likes. The pinned comment stays on top. |
 | Default sort | Most popular, Top or Newest, applied whenever comments load. |
+| Reload button | A **Reload** button between the comment count and **Sort by** fetches the comments again in the current sort, without reloading the page or stopping the video. |
 | Hide copied comments | Hides comments that repeat an earlier comment word for word (ignoring punctuation, emoji and case), the way spam bots repost popular comments. The oldest one stays and newer copies are hidden even if they have more likes; when both show the same time (YouTube rounds older times, like "2 weeks ago"), the extension quietly reads YouTube's Newest list (up to about 300 of the newest comments, only for such ties) to find which was posted first. If neither is in that range, both stay. Short phrases are never matched. |
 | Mini player while reading comments | When you scroll past the player, the video keeps playing over the column of related videos, at that column's width. The close button (shown with the player controls) hides it until you scroll back up. |
 | Hide Shorts | Removes Shorts shelves and Shorts tiles from Home. |

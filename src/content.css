@@ -135,6 +135,71 @@ html[tt-popular-active] ytd-comments ytd-item-section-renderer #contents {
   flex-direction: column !important;
 }
 
+/* ---------- Reload button in the comments header ---------- */
+/* Drawn like YouTube's "Sort by" next to it: 24px icon, 8px gap, 14px Medium label with 0.5px
+   tracking, no background on hover. The tooltip copies YouTube's (#616161, 12px, 8px padding). */
+ytd-comments ytd-comments-header-renderer .tt-reload {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  align-self: center;
+  height: 24px;
+  margin: -4px 24px 0 0; /* lines the label up with "Sort by" */
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: #0f0f0f;
+  font-family: Roboto, Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 22px;
+  letter-spacing: 0.5px;
+  -webkit-font-smoothing: antialiased;
+  white-space: nowrap;
+  cursor: pointer;
+  outline: none;
+}
+html[dark] ytd-comments ytd-comments-header-renderer .tt-reload { color: #f1f1f1; }
+.tt-reload svg { display: block; width: 24px; height: 24px; margin-right: 8px; fill: currentColor; }
+.tt-reload:focus-visible { box-shadow: 0 0 0 2px currentColor; }
+.tt-reload[tt-busy] { cursor: default; }
+.tt-reload[tt-busy] svg { animation: tt-reload-spin 1s linear infinite; }
+ytd-comments ytd-comments-header-renderer .tt-reload[tt-disabled] { color: #909090; cursor: default; }
+html[dark] ytd-comments ytd-comments-header-renderer .tt-reload[tt-disabled] { color: #717171; }
+@keyframes tt-reload-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .tt-reload[tt-busy] svg { animation: tt-reload-pulse 1.2s ease-in-out infinite alternate; }
+  @keyframes tt-reload-pulse { to { opacity: 0.4; } }
+}
+.tt-reload-tip {
+  position: absolute;
+  top: calc(100% + 14px);
+  left: 50%;
+  z-index: 2;
+  transform: translateX(-50%);
+  padding: 8px;
+  border-radius: 4px;
+  background: #616161;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+  letter-spacing: normal;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.1s, visibility 0s 0.1s;
+}
+.tt-reload:not([tt-busy]):not([tt-disabled]):hover .tt-reload-tip,
+.tt-reload:not([tt-busy]):not([tt-disabled]):focus-visible .tt-reload-tip {
+  opacity: 0.9;
+  visibility: visible;
+  transition: opacity 0.1s 0.5s, visibility 0s 0.5s;
+}
+
 /* ---------- 2K badge for 1440p ---------- */
 /* YouTube draws its HD/4K/8K badge as ::after on the gear (13x9, #e1002d, 1px radius) with
    1px pixel-art glyphs and a 64.7% black shadow. YouTube tags 1440p as HD; for 1440p we swap

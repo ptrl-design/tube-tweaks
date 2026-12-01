@@ -33,6 +33,7 @@ PLAYBACK
 COMMENTS
 • Most popular sort: a new option in the comment sort menu that orders comments by likes, with the pinned comment kept on top.
 • Default sort: comments open as Most popular, Top or Newest.
+• Reload button: fetches the comments again without reloading the page or stopping the video.
 • Hide copied comments: hides spam-bot comments that repost an earlier comment word for word. The original stays.
 • Mini player: scroll down to the comments and the video keeps playing in a small player beside them.
 
