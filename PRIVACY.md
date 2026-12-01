@@ -1,6 +1,6 @@
 # Tube Tweaks privacy policy
 
-_Last updated: 24 October 2026_
+_Last updated: 1 December 2026_
 
 Tube Tweaks is a Chrome extension that changes how the YouTube website looks and behaves, using the settings you choose in its popup. This policy explains what information the extension touches and what happens to it.
 
@@ -18,12 +18,16 @@ To do its job the extension reads parts of the YouTube pages you visit, inside y
 
 - video tiles on Home (their channel and view count) to hide Shorts and low-view videos;
 - comments under a video (their text, like counts and the time shown) to sort them by likes and to spot copied spam comments;
-- the player's quality menu and settings menu, and links to channel pages.
+- the player's quality menu and settings menu, and links to channel pages;
+- the sound of the video that's playing, when Volume level is set to Loud or Quiet: Chrome's Web Audio makes it louder or softer before it reaches your speakers.
 
-This is processed on the spot and is not stored or sent anywhere.
+This is processed on the spot and is not stored, recorded or sent anywhere.
 
 ### Your YouTube subscriptions
 When "Hide low-view videos" is on and you are signed in to YouTube, the extension asks YouTube for the list of channels you subscribe to, so it never hides videos from those channels. It keeps that list in youtube.com's local storage (`tt-subs-v1`) for up to 6 hours, then asks again. The saved list is tagged with which signed-in YouTube account or channel it belongs to, so it isn't reused after you switch accounts.
+
+### Reloading comments
+The Reload button above the comments asks YouTube for the comments again, in the sort you have picked, through the YouTube page itself, the same way choosing a sort in YouTube's own menu does. Nothing is stored.
 
 ### Comment order
 When "Hide copied comments" finds two identical comments that show the same posting time, it may ask YouTube for the video's "Newest" comment list (at most 15 pages) to see which one was posted first.
