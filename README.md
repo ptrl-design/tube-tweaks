@@ -5,6 +5,7 @@
 | Setting | What it does |
 | --- | --- |
 | Preferred quality | Applies your chosen quality (8K … 360p, or Auto; 2160p (4K) by default) to every video. If a video doesn't offer it, the next lower quality is used. If YouTube switches the video back to Auto on its own, the quality is set again; a quality you pick in the player menu stays for that video. |
+| Volume level | **Loud**, **Normal** (default) or **Quiet** for every video. Loud raises the volume by about 6 dB, with a limiter that keeps peaks from clipping, so it can flatten very loud passages a little. Quiet lowers it by about 6 dB and doesn't affect audio quality. Normal leaves YouTube's audio alone. YouTube's own volume slider and Stable Volume still work on top. Chrome only lets a page start audio processing after you click or press a key in the tab, so until then the video plays at YouTube's normal level. |
 | 1080p Premium (always on) | Whenever 1080p is picked and the video offers **1080p Premium**, Premium is used instead. Needs a YouTube Premium account. |
 | Always use cinema mode | Opens every video in theater view right away (the default layout is never shown). Leaving theater view by hand sticks for that video. |
 | Hide Ambient mode / Hide Sleep timer | Removes these items from the player's settings (gear) menu. They're recognised by their icons, so it works in any YouTube language (with YouTube's menu icons turned off, Sleep timer is recognised by its English or Polish label). |
@@ -36,7 +37,7 @@ Listing copy, privacy answers, store images and the publishing steps are in [`st
 
 ## How it works
 
-- `src/content.js` (isolated world) reads settings, sets attributes on `<html>` that `src/content.css` keys off, and handles the DOM features (cinema mode, Home filtering, comment sorting, mini player, the 2K label in the quality menu).
+- `src/content.js` (isolated world) reads settings, sets attributes on `<html>` that `src/content.css` keys off, and handles the DOM features (cinema mode, Home filtering, comment sorting, mini player, the 2K label in the quality menu). For Loud and Quiet it routes the player's `<video>` through Web Audio (gain, plus a limiter for Loud).
 - `src/page.js` (page world) talks to YouTube's player API for quality and 1080p Premium, tracks when 1440p is playing for the 2K badge, and loads your subscriptions from YouTube (guide + subscriptions list, cached for 6 hours).
 - `popup/` is the settings UI from the Figma design, with dark and light themes following the system.
 
