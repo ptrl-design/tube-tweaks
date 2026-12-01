@@ -610,6 +610,80 @@
     }
   }
 
+  // ---------- Volume level ----------
+  // Loud and Quiet route the player's audio through Web Audio: video → gain → (Loud only) limiter
+  // → speakers. Normal leaves the video alone until another level has been used on it; a video
+  // can't be taken out of Web Audio again, so after that Normal is a plain gain of 1.
+  const LOUD_GAIN = 2; // about +6 dB
+  const QUIET_GAIN = 0.5; // about −6 dB
+  // Limiter for Loud: peaks above −3 dBFS are squashed 20:1, so the boost doesn't clip.
+  const LIMIT_DB = -3, LIMIT_RATIO = 20;
+  // Chrome's compressor adds its own makeup gain of 0.6 × the gain it takes off a full-scale
+  // signal. Undo it, so quiet passages get exactly LOUD_GAIN and peaks stay below 0 dBFS.
+  const MAKEUP_UNDO = 10 ** ((0.6 * (LIMIT_DB - LIMIT_DB / LIMIT_RATIO)) / 20);
+  let audio = null; // { ctx, gain, limiter, route, resuming }
+  const audioHooked = new WeakSet(); // videos already routed through Web Audio (or that refused it)
+
+  function audioGraph() {
+    if (audio) return audio;
+    const ctx = new AudioContext();
+    const gain = ctx.createGain();
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = LIMIT_DB;
+    limiter.knee.value = 0;
+    limiter.ratio.value = LIMIT_RATIO;
+    limiter.attack.value = 0.002;
+    limiter.release.value = 0.2;
+    const makeup = ctx.createGain();
+    makeup.gain.value = MAKEUP_UNDO;
+    limiter.connect(makeup).connect(ctx.destination);
+    ctx.addEventListener('statechange', schedule);
+    audio = { ctx, gain, limiter, route: null };
+    return audio;
+  }
+
+  // Chrome starts audio only after the user has interacted with the page. Until then the video
+  // isn't routed through Web Audio at all, so it keeps playing at YouTube's volume, never silent.
+  // resume() stays pending until Chrome allows it, so ask once and again on each user gesture.
+  const resumeAudio = gesture => {
+    if (!audio || audio.ctx.state === 'running' || (audio.resuming && !gesture)) return;
+    audio.resuming = true;
+    audio.ctx.resume().then(() => { audio.resuming = false; schedule(); }, () => { audio.resuming = false; });
+  };
+  for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, e => { if (e.isTrusted) resumeAudio(true); }, true);
+  // A new video or ad source in the player: route it on its first frames.
+  for (const type of ['loadstart', 'play']) document.addEventListener(type, () => { if (audio || S.volumeLevel !== 'normal') schedule(); }, true);
+
+  function applyVolume() {
+    const level = S.volumeLevel;
+    if (level === 'normal' && !audio) { root.removeAttribute('tt-volume'); return; }
+    const videos = document.querySelectorAll('video.html5-main-video');
+    if (!videos.length && !audio) return;
+    const a = audioGraph();
+    if (a.ctx.state !== 'running') { root.removeAttribute('tt-volume'); resumeAudio(); return; }
+    a.gain.gain.setTargetAtTime(level === 'loud' ? LOUD_GAIN : level === 'quiet' ? QUIET_GAIN : 1, a.ctx.currentTime, 0.02);
+    const loud = level === 'loud';
+    if (a.route !== loud) {
+      a.gain.disconnect();
+      a.gain.connect(loud ? a.limiter : a.ctx.destination);
+      a.route = loud;
+    }
+    if (level !== 'normal') {
+      for (const v of videos) {
+        if (audioHooked.has(v)) continue;
+        // YouTube streams into a blob: URL. A plain URL from another site would play silent
+        // through Web Audio, so such a video is left alone.
+        if (!v.currentSrc.startsWith('blob:')) continue;
+        audioHooked.add(v);
+        try {
+          a.ctx.createMediaElementSource(v).connect(a.gain);
+          v.setAttribute('tt-audio', '');
+        } catch {} // already taken by something else (another extension): leave it as it is
+      }
+    }
+    root.setAttribute('tt-volume', level);
+  }
+
   // ---------- Scheduling ----------
   let timer = null;
   function tick() {
@@ -624,6 +698,7 @@
     rewriteMenuBadges();
     markSleepTimer();
     fixTabUnderline();
+    applyVolume();
   }
   function schedule() { if (!timer) timer = setTimeout(tick, 200); }
 

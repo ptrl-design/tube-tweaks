@@ -12,7 +12,8 @@ const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'tt-'));
 const ctx = await chromium.launchPersistentContext(profile, {
   headless: true,
   executablePath: process.env.CHROME || undefined,
-  args: ['--headless=new', `--disable-extensions-except=${ext}`, `--load-extension=${ext}`],
+  // Chrome's normal rule: audio starts only after the user has interacted with the page.
+  args: ['--headless=new', '--autoplay-policy=document-user-activation-required', `--disable-extensions-except=${ext}`, `--load-extension=${ext}`],
 });
 const nextCalls = [];
 await ctx.route('https://www.youtube.com/**', route => {
@@ -248,6 +249,62 @@ await setSettings({ hidePaidPromo: false });
 await w.waitForTimeout(600);
 check('Turning it off shows the label again', await paidShown());
 await setSettings({ hidePaidPromo: true });
+
+// Volume level
+const audioState = () => w.evaluate(() => JSON.stringify({
+  level: document.documentElement.getAttribute('tt-volume'),
+  hooked: [...document.querySelectorAll('video.html5-main-video')].map(v => v.hasAttribute('tt-audio')),
+}));
+check('Volume level Normal leaves the video alone', await audioState() === '{"level":null,"hooked":[false]}', await audioState());
+// Like YouTube: the player streams into a blob: URL.
+await w.evaluate(() => { document.querySelector('video.html5-main-video').src = URL.createObjectURL(new MediaSource()); });
+const volumeSelect = '.select[data-setting="volumeLevel"]';
+const pickVolume = async label => {
+  await opts.click(`${volumeSelect} .select-trigger`);
+  await opts.locator(`${volumeSelect} .select-option`, { hasText: label }).click();
+  await opts.waitForTimeout(300);
+  return opts.evaluate(sel => [document.querySelector(`${sel} .select-trigger`).textContent, document.getElementById('d-volume').textContent].join(' / '), volumeSelect);
+};
+check('Popup: description follows the picked level', await opts.evaluate(() => document.getElementById('d-volume').textContent) === 'Plays videos at YouTube’s volume' &&
+  await pickVolume('Loud') === 'Loud / Louder, but may lower audio quality');
+check('Loud is saved', (await opts.evaluate(() => TTSettings.load())).volumeLevel === 'loud');
+await w.waitForTimeout(800);
+check('Loud routes the video through the audio stage', await audioState() === '{"level":"loud","hooked":[true]}', await audioState());
+{
+  // A fresh tab nobody has clicked or typed in yet: Chrome doesn't let audio start there.
+  // Playwright's evaluate() counts as a user gesture, so this tab is only read through CDP.
+  const g = await ctx.newPage();
+  g.on('pageerror', e => errors.push(e.message));
+  await g.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
+    document.querySelector('video.html5-main-video').src = URL.createObjectURL(new MediaSource());
+  }));
+  await g.goto('https://www.youtube.com/watch?v=abc');
+  await g.waitForTimeout(1000);
+  const cdp = await ctx.newCDPSession(g);
+  const state = async () => (await cdp.send('Runtime.evaluate', { returnByValue: true, userGesture: false,
+    expression: `JSON.stringify([document.documentElement.getAttribute('tt-volume'), document.querySelector('video.html5-main-video').hasAttribute('tt-audio')])` })).result.value;
+  const before = await state();
+  check('Before any user gesture the video is left alone, so it never plays silent', before === '[null,false]', before);
+  await g.keyboard.press('a');
+  await g.waitForTimeout(800);
+  check('The first key press or click starts the audio stage', await state() === '["loud",true]', await state());
+  await g.close();
+}
+check('Popup: Quiet', await pickVolume('Quiet') === 'Quiet / Softer, for late-night watching');
+await w.evaluate(() => {
+  // Like an ad or a rebuilt player: a new video element.
+  const old = document.querySelector('video.html5-main-video');
+  const v = document.createElement('video');
+  v.className = 'html5-main-video';
+  old.after(v);
+  v.src = URL.createObjectURL(new MediaSource());
+});
+await w.waitForTimeout(800);
+check('Quiet applies, also to a new video element', await audioState() === '{"level":"quiet","hooked":[true,true]}', await audioState());
+await pickVolume('Normal');
+await w.waitForTimeout(600);
+check('Back to Normal: plain gain of 1 on the routed videos', await audioState() === '{"level":"normal","hooked":[true,true]}', await audioState());
+await w.evaluate(() => document.querySelectorAll('video.html5-main-video')[1].remove());
 
 // Channels open on Videos
 const c = await ctx.newPage();

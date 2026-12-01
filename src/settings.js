@@ -4,6 +4,7 @@
 (function (root) {
   const DEFAULTS = Object.freeze({
     quality: 'hd2160', // YouTube quality id, or 'auto' to leave YouTube alone
+    volumeLevel: 'normal', // 'loud' | 'normal' | 'quiet'; normal leaves YouTube's audio alone
     cinemaMode: true,
     hideAmbient: true, // Ambient mode item in the player's settings menu
     hideSleepTimer: true, // Sleep timer item in the player's settings menu
@@ -30,11 +31,19 @@
     { id: 'auto', label: 'Auto (YouTube default)', height: 0 },
   ];
 
+  // Labels and descriptions match the popup design.
+  const VOLUME_LEVELS = [
+    { id: 'loud', label: 'Loud', desc: 'Louder, but may lower audio quality' },
+    { id: 'normal', label: 'Normal', desc: 'Plays videos at YouTube’s volume' },
+    { id: 'quiet', label: 'Quiet', desc: 'Softer, for late-night watching' },
+  ];
+
   const KEY = 'settings';
 
   function normalize(raw) {
     const s = Object.assign({}, DEFAULTS, raw || {});
     if (!QUALITIES.some(q => q.id === s.quality)) s.quality = DEFAULTS.quality;
+    if (!VOLUME_LEVELS.some(v => v.id === s.volumeLevel)) s.volumeLevel = DEFAULTS.volumeLevel;
     if (!['top', 'newest', 'popular'].includes(s.defaultSort)) s.defaultSort = DEFAULTS.defaultSort;
     if (s.defaultSort === 'popular' && !s.popularSort) s.defaultSort = 'top';
     s.minViews = Math.max(0, Math.floor(Number(s.minViews) || 0));
@@ -58,5 +67,5 @@
     });
   }
 
-  root.TTSettings = { DEFAULTS, QUALITIES, KEY, normalize, load, save, onChange };
+  root.TTSettings = { DEFAULTS, QUALITIES, VOLUME_LEVELS, KEY, normalize, load, save, onChange };
 })(typeof window !== 'undefined' ? window : globalThis);

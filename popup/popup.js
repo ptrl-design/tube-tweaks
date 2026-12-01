@@ -1,6 +1,6 @@
 (async () => {
   'use strict';
-  const { DEFAULTS, QUALITIES, load, save, normalize } = window.TTSettings;
+  const { DEFAULTS, QUALITIES, VOLUME_LEVELS, load, save, normalize } = window.TTSettings;
   let settings = await load();
 
   // Same names and order as the comment sort menu on YouTube.
@@ -12,6 +12,7 @@
   const OPTIONS = {
     quality: () => QUALITIES.map(q => ({ id: q.id, label: q.label })),
     defaultSort: SORTS,
+    volumeLevel: () => VOLUME_LEVELS,
   };
   // The chip shows a short label; the menu shows the full one.
   const shortLabel = (key, opt) => (key === 'quality' && opt.id === 'auto' ? 'Auto' : opt.label);
@@ -53,6 +54,7 @@
     trigger.setAttribute('aria-haspopup', 'listbox');
     trigger.setAttribute('aria-expanded', 'false');
     trigger.setAttribute('aria-labelledby', host.getAttribute('aria-labelledby'));
+    if (host.hasAttribute('aria-describedby')) trigger.setAttribute('aria-describedby', host.getAttribute('aria-describedby'));
     const menu = document.createElement('ul');
     menu.className = 'select-menu';
     menu.setAttribute('role', 'listbox');
@@ -140,6 +142,8 @@
     for (const t of toggles) t.checked = !!settings[t.dataset.setting];
     for (const s of selects) s._render();
     document.getElementById('row-min-views').hidden = !settings.hideLowViews;
+    // The description says what the picked level does, so the trade-off shows without a tooltip.
+    document.getElementById('d-volume').textContent = VOLUME_LEVELS.find(v => v.id === settings.volumeLevel).desc;
     if (document.activeElement !== minViews) minViews.value = fmt(settings.minViews);
   }
   render();

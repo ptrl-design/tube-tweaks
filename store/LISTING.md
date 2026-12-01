@@ -25,6 +25,7 @@ Tube Tweaks tunes YouTube with a handful of simple switches. Open the popup, fli
 
 PLAYBACK
 • Preferred quality: every video starts in the quality you pick, from 8K down to 360p (4K by default). If a video doesn't offer it, the next lower one is used. 1080p Premium is used automatically when your YouTube Premium account offers it.
+• Volume level: Loud, Normal or Quiet. Loud makes quiet videos easier to hear, with a limiter so peaks don't clip. Quiet is softer for late-night watching.
 • Always use cinema mode: videos open straight in theater view, without the default layout showing first.
 • Hide Ambient mode and Sleep timer from the player's settings menu.
 • Hide the "Includes paid promotion" label at the top of sponsored videos.
