@@ -299,6 +299,67 @@
     else if (menu) menu.querySelector('tp-yt-paper-button, #trigger, #label')?.click();
   });
 
+  // ---------- Reload button: fetch the comments again, without reloading the page ----------
+  // The sort menu's options carry the continuation command that loads that sort from the start.
+  // Running the active one's command through YouTube's own command handler is what picking a sort
+  // does, but YouTube skips picking the option that is already selected. YouTube keeps the thread
+  // elements and gives them new data, so the reload is over once the first thread's data object
+  // changes (or, with no threads, shortly after the request ends).
+  function sortMenuItems() {
+    const menu = document.querySelector('ytd-comments ytd-comments-header-renderer yt-sort-filter-sub-menu-renderer');
+    const own = menu && (menu.data || menu.polymerController?.data || menu.__data?.data);
+    if (own?.subMenuItems) return { el: menu, items: own.subMenuItems };
+    const header = document.querySelector('ytd-comments ytd-comments-header-renderer');
+    const data = header && (header.data || header.polymerController?.data || header.__data?.data);
+    const items = data?.sortMenu?.sortFilterSubMenuRenderer?.subMenuItems;
+    return items ? { el: header, items } : null;
+  }
+  function activeSortEndpoint() {
+    const found = sortMenuItems();
+    if (!found) return null;
+    let i = found.items.findIndex(it => it.selected);
+    if (i < 0) {
+      // Older data has no `selected` flag: the listbox knows (its native options come first).
+      const listbox = document.querySelector('ytd-comments #sort-menu tp-yt-paper-listbox');
+      i = typeof listbox?.selected === 'number' ? listbox.selected : 0;
+    }
+    const ep = found.items[i]?.serviceEndpoint;
+    return ep?.continuationCommand ? { el: found.el, ep } : null;
+  }
+  const commentData = () => {
+    const t = document.querySelector('ytd-comments ytd-item-section-renderer #contents > ytd-comment-thread-renderer');
+    return t ? (t.data || t.polymerController?.data || t.__data?.data || null) : null;
+  };
+  let reloading = false;
+  document.addEventListener('tt-reload-comments', () => {
+    const done = (ok, unavailable = false) => { reloading = false; document.dispatchEvent(new CustomEvent('tt-comments-reloaded', { detail: JSON.stringify({ ok, unavailable }) })); };
+    if (reloading) return;
+    const app = document.querySelector('ytd-app');
+    const handler = app && (app.polymerController || app);
+    const found = activeSortEndpoint();
+    if (!found || typeof handler?.handleCommandWithCommandHandler !== 'function') { done(false, true); return; }
+    reloading = true;
+    const before = commentData();
+    const started = performance.now();
+    let responded = 0;
+    const seen = new PerformanceObserver(list => {
+      if (list.getEntries().some(e => e.name.includes('/youtubei/v1/next') && e.startTime >= started - 5)) responded = performance.now();
+    });
+    try { seen.observe({ type: 'resource' }); } catch {}
+    const poll = setInterval(() => {
+      const now = performance.now();
+      const after = commentData();
+      const changed = after && after !== before;
+      if (changed || (responded && now - responded > 1500) || now - started > 15000) {
+        clearInterval(poll);
+        seen.disconnect();
+        done(!!changed || !!responded);
+      }
+    }, 100);
+    try { handler.handleCommandWithCommandHandler(found.ep, found.el); }
+    catch { clearInterval(poll); seen.disconnect(); done(false, true); }
+  });
+
   document.addEventListener('tt-request-subs', () => {
     if (!subsPromise) subsPromise = fetchSubscriptions().finally(() => setTimeout(() => { subsPromise = null; }, 60000));
     subsPromise.then(subs => {

@@ -12,7 +12,8 @@ const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'tt-'));
 const ctx = await chromium.launchPersistentContext(profile, {
   headless: true,
   executablePath: process.env.CHROME || undefined,
-  args: ['--headless=new', `--disable-extensions-except=${ext}`, `--load-extension=${ext}`],
+  // Chrome's normal rule: audio starts only after the user has interacted with the page.
+  args: ['--headless=new', '--autoplay-policy=document-user-activation-required', `--disable-extensions-except=${ext}`, `--load-extension=${ext}`],
 });
 const nextCalls = [];
 await ctx.route('https://www.youtube.com/**', route => {
@@ -153,6 +154,56 @@ check('Picking Most popular again highlights only it', selectedText(sorts) === '
 await w.click('#sort-top');
 await w.waitForTimeout(400);
 check('Picking Top highlights only Top', selectedText(await sortState()) === 'Top', selectedText(await sortState()));
+
+// Reload button between the comment count and "Sort by"
+const reloadBox = () => w.evaluate(() => {
+  const b = document.querySelector('ytd-comments-header-renderer .tt-reload');
+  if (!b) return null;
+  const r = e => e.getBoundingClientRect();
+  return {
+    between: b.parentElement.id === 'additional-section' && b.nextElementSibling?.id === 'sort-menu' &&
+      r(b).left > r(document.getElementById('count')).right && r(b).right < r(document.getElementById('sort-menu')).left,
+    label: b.querySelector('.tt-reload-label')?.textContent, aria: b.getAttribute('aria-label'), icon: !!b.querySelector('svg path'),
+    busy: b.hasAttribute('tt-busy'), disabled: b.hasAttribute('tt-disabled'), ariaDisabled: b.getAttribute('aria-disabled'),
+  };
+});
+let rb = await reloadBox();
+check('Reload button sits between the comment count and Sort by', rb?.between, JSON.stringify(rb));
+check('Reload button shows an icon and "Reload", and is named for screen readers', rb?.icon && rb.label === 'Reload' && rb.aria === 'Reload comments', JSON.stringify(rb));
+await w.click('.tt-reload');
+await w.evaluate(() => document.querySelector('.tt-reload').click()); // a second click while it loads does nothing
+rb = await reloadBox();
+check('Reload button spins and is not clickable while loading', rb?.busy && rb.ariaDisabled === 'true', JSON.stringify(rb));
+await w.waitForTimeout(1200);
+check('Reload runs the active sort (Top) again, once', JSON.stringify(await w.evaluate(() => window.reloadCalls)) === '[["TOP","yt-sort-filter-sub-menu-renderer"]]', JSON.stringify(await w.evaluate(() => window.reloadCalls)));
+rb = await reloadBox();
+check('Reload button is back to normal once the comments are back', rb && !rb.busy && rb.ariaDisabled === 'false', JSON.stringify(rb));
+await w.click('#sort-new');
+await w.waitForTimeout(300);
+await w.click('.tt-reload');
+await w.waitForTimeout(1200);
+check('Reload keeps the sort the user picked (Newest)', (await w.evaluate(() => window.reloadCalls)).at(-1)?.[0] === 'NEWEST', JSON.stringify(await w.evaluate(() => window.reloadCalls)));
+// Most popular is re-applied to the reloaded comments: YouTube reuses the thread elements, so the
+// list looks the same to the sort pass unless the reload says otherwise.
+await w.click('#sort-menu .tt-sort-item');
+await w.waitForTimeout(400);
+await w.evaluate(() => { window.beforeReload = () => { document.querySelector('#c5 #vote-count-middle').textContent = '5K'; }; });
+await w.click('.tt-reload');
+await w.waitForTimeout(1200);
+const reorder = await w.evaluate(() => [...document.querySelectorAll('ytd-comments #contents > ytd-comment-thread-renderer')]
+  .filter(e => getComputedStyle(e).display !== 'none' && /^c\d/.test(e.id)).sort((a, b) => (+a.style.order) - (+b.style.order)).map(e => e.id));
+check('Most popular re-sorts the reloaded comments', reorder[0] === 'c5', JSON.stringify(reorder));
+check('Reload under Most popular asks YouTube for Top', (await w.evaluate(() => window.reloadCalls)).at(-1)?.[0] === 'TOP', JSON.stringify(await w.evaluate(() => window.reloadCalls)));
+check('Most popular stays the selected sort after a reload', selectedText(await sortState()) === 'Most popular', selectedText(await sortState()));
+await w.evaluate(() => { document.querySelector('#c5 #vote-count-middle').textContent = '5'; });
+await setSettings({ reloadButton: false });
+await w.waitForTimeout(600);
+check('Turning the Reload button off removes it', (await reloadBox()) === null);
+await setSettings({ reloadButton: true });
+await w.waitForTimeout(600);
+check('Turning it back on shows it again', !!(await reloadBox())?.between);
+await w.click('#sort-top');
+await w.waitForTimeout(400);
 await w.evaluate(() => window.scrollTo(0, 1500));
 await w.waitForTimeout(400);
 check('Mini player shown when scrolled to comments', await w.evaluate(() => document.documentElement.hasAttribute('tt-mini') && getComputedStyle(document.getElementById('movie_player')).position === 'fixed'));
@@ -249,6 +300,62 @@ await w.waitForTimeout(600);
 check('Turning it off shows the label again', await paidShown());
 await setSettings({ hidePaidPromo: true });
 
+// Volume level
+const audioState = () => w.evaluate(() => JSON.stringify({
+  level: document.documentElement.getAttribute('tt-volume'),
+  hooked: [...document.querySelectorAll('video.html5-main-video')].map(v => v.hasAttribute('tt-audio')),
+}));
+check('Volume level Normal leaves the video alone', await audioState() === '{"level":null,"hooked":[false]}', await audioState());
+// Like YouTube: the player streams into a blob: URL.
+await w.evaluate(() => { document.querySelector('video.html5-main-video').src = URL.createObjectURL(new MediaSource()); });
+const volumeSelect = '.select[data-setting="volumeLevel"]';
+const pickVolume = async label => {
+  await opts.click(`${volumeSelect} .select-trigger`);
+  await opts.locator(`${volumeSelect} .select-option`, { hasText: label }).click();
+  await opts.waitForTimeout(300);
+  return opts.evaluate(sel => [document.querySelector(`${sel} .select-trigger`).textContent, document.getElementById('d-volume').textContent].join(' / '), volumeSelect);
+};
+check('Popup: description follows the picked level', await opts.evaluate(() => document.getElementById('d-volume').textContent) === 'Plays videos at YouTube’s volume' &&
+  await pickVolume('Loud') === 'Loud / Louder, but may lower audio quality');
+check('Loud is saved', (await opts.evaluate(() => TTSettings.load())).volumeLevel === 'loud');
+await w.waitForTimeout(800);
+check('Loud routes the video through the audio stage', await audioState() === '{"level":"loud","hooked":[true]}', await audioState());
+{
+  // A fresh tab nobody has clicked or typed in yet: Chrome doesn't let audio start there.
+  // Playwright's evaluate() counts as a user gesture, so this tab is only read through CDP.
+  const g = await ctx.newPage();
+  g.on('pageerror', e => errors.push(e.message));
+  await g.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
+    document.querySelector('video.html5-main-video').src = URL.createObjectURL(new MediaSource());
+  }));
+  await g.goto('https://www.youtube.com/watch?v=abc');
+  await g.waitForTimeout(1000);
+  const cdp = await ctx.newCDPSession(g);
+  const state = async () => (await cdp.send('Runtime.evaluate', { returnByValue: true, userGesture: false,
+    expression: `JSON.stringify([document.documentElement.getAttribute('tt-volume'), document.querySelector('video.html5-main-video').hasAttribute('tt-audio')])` })).result.value;
+  const before = await state();
+  check('Before any user gesture the video is left alone, so it never plays silent', before === '[null,false]', before);
+  await g.keyboard.press('a');
+  await g.waitForTimeout(800);
+  check('The first key press or click starts the audio stage', await state() === '["loud",true]', await state());
+  await g.close();
+}
+check('Popup: Quiet', await pickVolume('Quiet') === 'Quiet / Softer, for late-night watching');
+await w.evaluate(() => {
+  // Like an ad or a rebuilt player: a new video element.
+  const old = document.querySelector('video.html5-main-video');
+  const v = document.createElement('video');
+  v.className = 'html5-main-video';
+  old.after(v);
+  v.src = URL.createObjectURL(new MediaSource());
+});
+await w.waitForTimeout(800);
+check('Quiet applies, also to a new video element', await audioState() === '{"level":"quiet","hooked":[true,true]}', await audioState());
+await pickVolume('Normal');
+await w.waitForTimeout(600);
+check('Back to Normal: plain gain of 1 on the routed videos', await audioState() === '{"level":"normal","hooked":[true,true]}', await audioState());
+await w.evaluate(() => document.querySelectorAll('video.html5-main-video')[1].remove());
+
 // Channels open on Videos
 const c = await ctx.newPage();
 c.on('pageerror', e => errors.push(e.message));
@@ -310,6 +417,16 @@ await n.goto('https://www.youtube.com/watch?v=abc&narrow=1');
 await n.waitForTimeout(700);
 check('Narrow window without a theater button: page shown right away, no clicks', await n.evaluate(() =>
   !document.documentElement.hasAttribute('tt-cinema-pending') && window.sizeClicks === 0 && getComputedStyle(document.querySelector('ytd-watch-flexy')).visibility === 'visible'));
+
+// Without YouTube's command handler there is nothing to run: the button greys out instead of spinning forever.
+await n.goto('https://www.youtube.com/watch?v=abc&nohandler=1');
+await n.waitForTimeout(700);
+await n.click('.tt-reload');
+await n.waitForTimeout(1000);
+check('Reload button is disabled when the comments cannot be reloaded', await n.evaluate(() => {
+  const b = document.querySelector('.tt-reload');
+  return b.hasAttribute('tt-disabled') && !b.hasAttribute('tt-busy') && b.getAttribute('aria-disabled') === 'true' && getComputedStyle(b).cursor === 'default';
+}));
 
 check('No page errors', errors.length === 0, errors.join(' | '));
 await ctx.close();

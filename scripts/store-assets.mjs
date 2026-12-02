@@ -129,12 +129,12 @@ const SLIDES = [
   }],
   ['screenshot-2-playback.png', {
     title: 'Your quality, every video',
-    points: ['Pick 8K, 4K, 2K, HD or lower. If a video doesn’t have it, the next lower one is used', 'Uses 1080p Premium when your account has it', 'Starts every video in theater view', 'Hides Ambient mode, Sleep timer and the “Includes paid promotion” label'],
+    points: ['Pick 8K, 4K, 2K, HD or lower. If a video doesn’t have it, the next lower one is used', 'Uses 1080p Premium when your account has it', 'Loud, Normal or Quiet volume for every video', 'Starts every video in theater view', 'Hides Ambient mode, Sleep timer and the “Includes paid promotion” label'],
     shot: shots.playback,
   }],
   ['screenshot-3-comments.png', {
     title: 'Comments worth reading',
-    points: ['Most popular sort orders comments by likes, pinned comment first', 'Pick the sort comments open with', 'Hides spam bots that repost someone else’s comment', 'A mini player keeps the video going while you read'],
+    points: ['Most popular sort orders comments by likes, pinned comment first', 'Pick the sort comments open with', 'Reload the comments without reloading the page', 'Hides spam bots that repost someone else’s comment', 'A mini player keeps the video going while you read'],
     shot: shots.comments,
   }],
   ['screenshot-4-home.png', {

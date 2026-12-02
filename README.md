@@ -5,12 +5,14 @@
 | Setting | What it does |
 | --- | --- |
 | Preferred quality | Applies your chosen quality (8K … 360p, or Auto; 2160p (4K) by default) to every video. If a video doesn't offer it, the next lower quality is used. If YouTube switches the video back to Auto on its own, the quality is set again; a quality you pick in the player menu stays for that video. |
+| Volume level | **Loud**, **Normal** (default) or **Quiet** for every video. Loud raises the volume by about 6 dB, with a limiter that keeps peaks from clipping, so it can flatten very loud passages a little. Quiet lowers it by about 6 dB and doesn't affect audio quality. Normal leaves YouTube's audio alone. YouTube's own volume slider and Stable Volume still work on top. Chrome only lets a page start audio processing after you click or press a key in the tab, so until then the video plays at YouTube's normal level. |
 | 1080p Premium (always on) | Whenever 1080p is picked and the video offers **1080p Premium**, Premium is used instead. Needs a YouTube Premium account. |
 | Always use cinema mode | Opens every video in theater view right away (the default layout is never shown). Leaving theater view by hand sticks for that video. |
 | Hide Ambient mode / Hide Sleep timer | Removes these items from the player's settings (gear) menu. They're recognised by their icons, so it works in any YouTube language (with YouTube's menu icons turned off, Sleep timer is recognised by its English or Polish label). |
 | Hide “Includes paid promotion” | Hides the paid-promotion label YouTube shows at the top of the player for the first seconds of sponsored videos (it is a link to a help page and easy to click by mistake). |
 | Add “Most popular” sort | Adds a **Most popular** option to the comment sort menu that orders comments by likes. The pinned comment stays on top. |
 | Default sort | Most popular, Top or Newest, applied whenever comments load. |
+| Reload button | A **Reload** button between the comment count and **Sort by** fetches the comments again in the current sort, without reloading the page or stopping the video. |
 | Hide copied comments | Hides comments that repeat an earlier comment word for word (ignoring punctuation, emoji and case), the way spam bots repost popular comments. The oldest one stays and newer copies are hidden even if they have more likes; when both show the same time (YouTube rounds older times, like "2 weeks ago"), the extension quietly reads YouTube's Newest list (up to about 300 of the newest comments, only for such ties) to find which was posted first. If neither is in that range, both stay. Short phrases are never matched. |
 | Mini player while reading comments | When you scroll past the player, the video keeps playing over the column of related videos, at that column's width. The close button (shown with the player controls) hides it until you scroll back up. |
 | Hide Shorts | Removes Shorts shelves and Shorts tiles from Home. |
@@ -35,7 +37,7 @@ Listing copy, privacy answers, store images and the publishing steps are in [`st
 
 ## How it works
 
-- `src/content.js` (isolated world) reads settings, sets attributes on `<html>` that `src/content.css` keys off, and handles the DOM features (cinema mode, Home filtering, comment sorting, mini player, the 2K label in the quality menu).
+- `src/content.js` (isolated world) reads settings, sets attributes on `<html>` that `src/content.css` keys off, and handles the DOM features (cinema mode, Home filtering, comment sorting, mini player, the 2K label in the quality menu). For Loud and Quiet it routes the player's `<video>` through Web Audio (gain, plus a limiter for Loud).
 - `src/page.js` (page world) talks to YouTube's player API for quality and 1080p Premium, tracks when 1440p is playing for the 2K badge, and loads your subscriptions from YouTube (guide + subscriptions list, cached for 6 hours).
 - `popup/` is the settings UI from the Figma design, with dark and light themes following the system.
 
