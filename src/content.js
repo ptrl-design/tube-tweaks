@@ -467,21 +467,32 @@
   }
 
   // A thread YouTube hasn't drawn yet has no like count to rank it by. It stays hidden at the end
-  // (CSS) until it has one, and the next pass ranks it even if the list looks the same.
-  let sortIncomplete = false;
+  // (CSS) until it has one, and the next pass ranks it even if the list looks the same. If it still
+  // has none after UNDRAWN_MS (say YouTube renamed the element), it is shown, ranked as 0 likes:
+  // comments out of order are better than comments gone.
+  const UNDRAWN_MS = 2000;
+  const undrawnSince = new WeakMap();
+  let sortIncomplete = false, undrawnTimer = null;
   function sortComments() {
     if (!popularActive || !isWatch()) return;
     if (commentsUnchanged('sort') && !sortIncomplete) return;
     const contents = document.querySelector('ytd-comments ytd-item-section-renderer #contents');
     if (!contents) return;
     sortIncomplete = false;
+    let nextCheck = Infinity; // ms until the first undrawn thread is due to be shown anyway
     const threads = [];
     [...contents.children].forEach((el, i) => {
       if (el.tagName === 'YTD-COMMENT-THREAD-RENDERER') {
         if (!el.querySelector('#vote-count-middle')) {
-          sortIncomplete = true;
-          if (el.hasAttribute('tt-ranked')) { el.removeAttribute('tt-ranked'); el.style.order = ''; }
-          return;
+          const now = performance.now();
+          if (!undrawnSince.has(el)) undrawnSince.set(el, now);
+          const left = UNDRAWN_MS - (now - undrawnSince.get(el));
+          if (left > 0) {
+            sortIncomplete = true;
+            nextCheck = Math.min(nextCheck, left);
+            if (el.hasAttribute('tt-ranked')) { el.removeAttribute('tt-ranked'); el.style.order = ''; }
+            return;
+          }
         }
         if (!el.hasAttribute('tt-ranked')) el.setAttribute('tt-ranked', '');
         const pinned = !!el.querySelector('#pinned-comment-badge ytd-pinned-comment-badge-renderer');
@@ -492,6 +503,8 @@
     });
     threads.sort((a, b) => b.likes - a.likes || a.i - b.i);
     threads.forEach((t, rank) => { const o = String(rank); if (t.el.style.order !== o) t.el.style.order = o; });
+    clearTimeout(undrawnTimer);
+    undrawnTimer = nextCheck < Infinity ? setTimeout(() => { undrawnTimer = null; sortComments(); }, nextCheck + 10) : null;
   }
 
   // ---------- Copied comments (spam bots reposting popular comments) ----------
