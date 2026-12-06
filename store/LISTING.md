@@ -10,18 +10,18 @@ Upload `dist/tube-tweaks-<version>.zip` from `npm run package`. The dashboard re
 | --- | --- |
 | Name | Tube Tweaks |
 | Summary (manifest `description`, 132 characters max) | Tune YouTube: preferred quality, instant theater view, Most popular comment sort, a mini player and a Home feed without Shorts. |
-| Version | 1.0.2 |
+| Version | 1.0.3 |
 
-## What's new in 1.0.2
+## What's new in 1.0.3
 
 The dashboard has no release-notes field, so this text is for the GitHub release (and for anyone who asks). Nothing needs to be pasted for it.
 
 ```
-• Volume level: Loud, Normal or Quiet for every video. Loud makes quiet videos easier to hear, with a limiter so peaks don't clip. Quiet is softer for late-night watching.
-• Reload button: a Reload button next to Sort by fetches the comments again without reloading the page or stopping the video. It can be turned off in the popup.
+• Comments arrive sorted: with Most popular as the default sort, comments are loaded and ranked by likes before you scroll down to them, so they no longer reshuffle in front of you. Copied spam comments are hidden before they show, too.
+• Sort menu fix: after pressing Reload, Most popular stays the only highlighted sort (Top no longer lights up next to it).
 ```
 
-What changed for the review: no new permissions and no new kinds of data. The privacy policy now mentions that the volume level passes the video's sound through Chrome's Web Audio, in the browser only, and that Reload asks YouTube for the comments again. The "Website content" answer on the privacy tab says the same.
+What changed for the review: no new permissions and no new kinds of data. The privacy policy now says that comments are requested from YouTube when the video page opens instead of when you scroll to them. It's the same request YouTube makes itself.
 
 ## Store listing tab
 

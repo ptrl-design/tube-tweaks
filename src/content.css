@@ -134,6 +134,11 @@ html[tt-popular-active] ytd-comments ytd-item-section-renderer #contents {
   display: flex !important;
   flex-direction: column !important;
 }
+/* Not ranked yet (YouTube hasn't drawn its like count): kept out of sight at the end of the list. */
+html[tt-popular-active] ytd-comments ytd-item-section-renderer #contents > ytd-comment-thread-renderer:not([tt-ranked]) {
+  order: 99999;
+  visibility: hidden;
+}
 
 /* ---------- Reload button in the comments header ---------- */
 /* Drawn like YouTube's "Sort by" next to it: 24px icon, 8px gap, 14px Medium label with 0.5px
