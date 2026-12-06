@@ -190,6 +190,20 @@
     for (const n of el.querySelectorAll('.iron-selected')) n.classList.remove('iron-selected');
   }
 
+  // While ours is the active sort, YouTube's own option ("Top") must not look selected too.
+  // YouTube marks it again whenever it runs a sort, such as a reload, so this runs on each change.
+  function stripNativeSelection(listbox) {
+    for (const n of nativeItems(listbox)) if (isSelected(n)) { markSelected(n, false); strippedSelection = n; }
+  }
+  const watchedListboxes = new WeakSet();
+  function watchSelection(listbox) {
+    if (watchedListboxes.has(listbox)) return;
+    watchedListboxes.add(listbox);
+    new MutationObserver(() => {
+      if (popularActive && listbox.querySelector(':scope > .tt-sort-item')) stripNativeSelection(listbox);
+    }).observe(listbox, { subtree: true, attributes: true, attributeFilter: ['class', 'aria-selected'] });
+  }
+
   // `clicked` is the YouTube option the user picked, when that is what turned this off.
   function setPopular(on, clicked) {
     if (on !== popularActive) commentsVersion++;
@@ -197,10 +211,7 @@
     root.toggleAttribute('tt-popular-active', on);
     const mine = document.querySelector('ytd-comments #sort-menu .tt-sort-item');
     if (mine) markSelected(mine, on);
-    if (on && mine && !strippedSelection) {
-      const sel = nativeItems(mine.parentElement).find(isSelected);
-      if (sel) { markSelected(sel, false); strippedSelection = sel; }
-    }
+    if (on && mine) stripNativeSelection(mine.parentElement);
     if (!on) {
       // Give the highlight back to "Top" unless the user just picked a different option.
       if (strippedSelection && (!clicked || clicked === strippedSelection)) markSelected(strippedSelection, true);
@@ -308,6 +319,10 @@
     const listbox = menu.querySelector('tp-yt-paper-listbox');
     const vid = videoId();
     if (!listbox || nativeItems(listbox).length < 2) {
+      // YouTube draws the menu only once the comments header scrolls into view, but the comments
+      // can be there long before that (they are loaded early). Rank them now; the menu is set up
+      // when it appears.
+      if (commentsVid !== vid && S.defaultSort === 'popular' && S.popularSort && !popularActive) setPopular(true);
       // Some layouts only render the options once the menu has been opened.
       if (renderedMenuFor !== vid && (S.popularSort || S.defaultSort !== 'top')) {
         renderedMenuFor = vid;
@@ -317,6 +332,7 @@
       return;
     }
 
+    watchSelection(listbox);
     let mine = listbox.querySelector('.tt-sort-item');
     if (S.popularSort && !mine) {
       mine = makeSortItem(listbox);
@@ -416,6 +432,20 @@
     finishReload(!!r.ok, !!r.unavailable);
   });
 
+  // Comments are loaded as soon as the watch page has a place for them, not when the user scrolls
+  // down, so they are already sorted (and copies hidden) by the time they come into view. Only
+  // when something here would change them; once per placeholder and video.
+  const commentsAsked = new WeakMap();
+  function preloadComments() {
+    if (!isWatch() || (S.defaultSort === 'top' && !S.hideCopies)) return;
+    const el = document.querySelector('ytd-comments ytd-item-section-renderer #contents > ytd-continuation-item-renderer');
+    if (!el || el.parentElement.querySelector(':scope > ytd-comment-thread-renderer')) return;
+    const vid = videoId();
+    if (commentsAsked.get(el) === vid) return;
+    commentsAsked.set(el, vid);
+    document.dispatchEvent(new CustomEvent('tt-load-comments'));
+  }
+
   function likeCount(thread) {
     const el = thread.querySelector('#vote-count-middle');
     if (!el) return 0;
@@ -436,14 +466,24 @@
     return !!last && sig.every((v, i) => v === last[i]);
   }
 
+  // A thread YouTube hasn't drawn yet has no like count to rank it by. It stays hidden at the end
+  // (CSS) until it has one, and the next pass ranks it even if the list looks the same.
+  let sortIncomplete = false;
   function sortComments() {
     if (!popularActive || !isWatch()) return;
-    if (commentsUnchanged('sort')) return;
+    if (commentsUnchanged('sort') && !sortIncomplete) return;
     const contents = document.querySelector('ytd-comments ytd-item-section-renderer #contents');
     if (!contents) return;
+    sortIncomplete = false;
     const threads = [];
     [...contents.children].forEach((el, i) => {
       if (el.tagName === 'YTD-COMMENT-THREAD-RENDERER') {
+        if (!el.querySelector('#vote-count-middle')) {
+          sortIncomplete = true;
+          if (el.hasAttribute('tt-ranked')) { el.removeAttribute('tt-ranked'); el.style.order = ''; }
+          return;
+        }
+        if (!el.hasAttribute('tt-ranked')) el.setAttribute('tt-ranked', '');
         const pinned = !!el.querySelector('#pinned-comment-badge ytd-pinned-comment-badge-renderer');
         threads.push({ el, i, likes: pinned ? Infinity : likeCount(el) });
       } else {
@@ -770,6 +810,7 @@
     if (!ready) return;
     enforceCinema();
     filterHome();
+    preloadComments();
     setupComments();
     setupReloadButton();
     sortComments();
@@ -788,9 +829,16 @@
     const el = node.nodeType === 1 ? node : node.parentElement;
     return !!el && !!el.closest('.html5-video-player') && !el.closest('.ytp-settings-menu');
   };
+  // New comments are sorted and checked for copies right away, before the browser draws them.
+  const inCommentList = node => node.id === 'contents' && node.parentElement?.tagName === 'YTD-ITEM-SECTION-RENDERER' && !!node.closest('ytd-comments');
   new MutationObserver(records => {
     if (cinemaDone !== cinemaVid || cinemaVid !== videoId()) enforceCinema(); // cheap until theater is reached
     if (records.every(r => r.type === 'childList' && inPlayerChrome(r.target))) return;
+    if (ready && isWatch() && records.some(r => r.type === 'childList' && inCommentList(r.target))) {
+      setupComments();
+      sortComments();
+      markCopies();
+    }
     schedule();
   }).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['theater'] });
 
