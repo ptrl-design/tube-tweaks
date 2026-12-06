@@ -421,6 +421,22 @@ const visibleOrder = page => page.evaluate(() => [...document.querySelectorAll('
 check('Comments load before scrolling to them', await l.evaluate(() => window.loadCalls === 1 && window.scrollY === 0), String(await l.evaluate(() => window.loadCalls)));
 const lazyOrder = await visibleOrder(l);
 check('Comments loaded early are sorted by likes', lazyOrder.slice(0, 3).join() === 'copy,real2,c1200' && lazyOrder.length === 12, JSON.stringify(lazyOrder));
+// YouTube draws the Sort by menu only once it is scrolled to: comments loaded before that are
+// still ranked, and the menu shows Most popular as the only selected sort once it appears.
+const m = await ctx.newPage();
+m.on('pageerror', e => errors.push(e.message));
+await m.goto('https://www.youtube.com/watch?v=abc&lazy=1&nomenu=1');
+await m.waitForTimeout(800);
+const noMenuOrder = await visibleOrder(m);
+check('Comments loaded before the Sort by menu is drawn are sorted by likes', noMenuOrder.slice(0, 3).join() === 'copy,real2,c1200' && noMenuOrder.length === 12, JSON.stringify(noMenuOrder));
+await m.evaluate(() => window.showSortMenu());
+await m.waitForTimeout(500);
+const lateMenu = await m.evaluate(() => [...document.querySelectorAll('#sort-menu tp-yt-paper-listbox > a')]
+  .filter(a => a.classList.contains('iron-selected')).map(a => a.querySelector('.item').textContent.trim()));
+check('Once the menu is drawn, only Most popular is selected', JSON.stringify(lateMenu) === '["Most popular"]', JSON.stringify(lateMenu));
+check('...and the comments keep their Most popular order', (await visibleOrder(m)).slice(0, 3).join() === 'copy,real2,c1200', JSON.stringify(await visibleOrder(m)));
+check('...without asking YouTube for the comments again', await m.evaluate(() => window.loadCalls === 1 && !(window.reloadCalls || []).length && !(window.sortClicks || []).length), JSON.stringify(await m.evaluate(() => [window.loadCalls, window.reloadCalls, window.sortClicks])));
+await m.close();
 // New comments are ranked before the next frame is drawn, without waiting for the next pass.
 const ranked = await l.evaluate(async () => {
   const t = document.getElementById('c5').cloneNode(true);

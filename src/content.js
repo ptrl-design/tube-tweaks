@@ -190,6 +190,20 @@
     for (const n of el.querySelectorAll('.iron-selected')) n.classList.remove('iron-selected');
   }
 
+  // While ours is the active sort, YouTube's own option ("Top") must not look selected too.
+  // YouTube marks it again whenever it runs a sort, such as a reload, so this runs on each change.
+  function stripNativeSelection(listbox) {
+    for (const n of nativeItems(listbox)) if (isSelected(n)) { markSelected(n, false); strippedSelection = n; }
+  }
+  const watchedListboxes = new WeakSet();
+  function watchSelection(listbox) {
+    if (watchedListboxes.has(listbox)) return;
+    watchedListboxes.add(listbox);
+    new MutationObserver(() => {
+      if (popularActive && listbox.querySelector(':scope > .tt-sort-item')) stripNativeSelection(listbox);
+    }).observe(listbox, { subtree: true, attributes: true, attributeFilter: ['class', 'aria-selected'] });
+  }
+
   // `clicked` is the YouTube option the user picked, when that is what turned this off.
   function setPopular(on, clicked) {
     if (on !== popularActive) commentsVersion++;
@@ -197,10 +211,7 @@
     root.toggleAttribute('tt-popular-active', on);
     const mine = document.querySelector('ytd-comments #sort-menu .tt-sort-item');
     if (mine) markSelected(mine, on);
-    if (on && mine && !strippedSelection) {
-      const sel = nativeItems(mine.parentElement).find(isSelected);
-      if (sel) { markSelected(sel, false); strippedSelection = sel; }
-    }
+    if (on && mine) stripNativeSelection(mine.parentElement);
     if (!on) {
       // Give the highlight back to "Top" unless the user just picked a different option.
       if (strippedSelection && (!clicked || clicked === strippedSelection)) markSelected(strippedSelection, true);
@@ -308,6 +319,10 @@
     const listbox = menu.querySelector('tp-yt-paper-listbox');
     const vid = videoId();
     if (!listbox || nativeItems(listbox).length < 2) {
+      // YouTube draws the menu only once the comments header scrolls into view, but the comments
+      // can be there long before that (they are loaded early). Rank them now; the menu is set up
+      // when it appears.
+      if (commentsVid !== vid && S.defaultSort === 'popular' && S.popularSort && !popularActive) setPopular(true);
       // Some layouts only render the options once the menu has been opened.
       if (renderedMenuFor !== vid && (S.popularSort || S.defaultSort !== 'top')) {
         renderedMenuFor = vid;
@@ -317,6 +332,7 @@
       return;
     }
 
+    watchSelection(listbox);
     let mine = listbox.querySelector('.tt-sort-item');
     if (S.popularSort && !mine) {
       mine = makeSortItem(listbox);

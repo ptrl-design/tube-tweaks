@@ -143,6 +143,13 @@ body{margin:0} #player-container-outer{height:400px} #below{height:3000px}
       if (window.beforeReload) { window.beforeReload(); window.beforeReload = null; }
       for (const t of document.querySelectorAll('ytd-comment-thread-renderer')) t.data = { id: t.id, reloaded: window.reloadCalls.length };
     }, 300);
+    // Like YouTube: once the sort's response is in, its option is marked selected in the menu again
+    // (here a moment after the comments, so it also lands after the extension's next pass).
+    setTimeout(() => {
+      const i = sortData.subMenuItems.findIndex(it => it.selected);
+      const a = document.querySelectorAll('#sort-menu tp-yt-paper-listbox > a:not(.tt-sort-item)')[i];
+      if (a) { a.classList.add('iron-selected'); a.setAttribute('aria-selected', 'true'); }
+    }, 800);
   };
   // Like YouTube: the starting layout comes from ytcfg; the size button toggles it.
   // Narrow window: single column, YouTube hides the theater button and ignores the start mode.
@@ -177,6 +184,15 @@ body{margin:0} #player-container-outer{height:400px} #below{height:3000px}
     sortData.subMenuItems.forEach((it, k) => { it.selected = k === i; });
     window.sortClicks = (window.sortClicks || []).concat(a.id || a.className);
   });
+  // Like YouTube (Dec 2026): with ?nomenu the "Sort by" menu is drawn only once the comments
+  // header scrolls into view (window.showSortMenu() stands in for that), even when the comments
+  // themselves were loaded earlier.
+  if (location.search.includes('nomenu')) {
+    const sortMenu = document.getElementById('sort-menu');
+    const parts = [...sortMenu.childNodes];
+    parts.forEach(n => n.remove());
+    window.showSortMenu = () => parts.forEach(n => sortMenu.append(n));
+  }
   const p = document.getElementById('movie_player');
   window.qualityCalls = [];
   let current = 'hd720', preferred = 'auto';
