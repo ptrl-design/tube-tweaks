@@ -121,8 +121,10 @@ check('Newer copy hidden even with more likes; original and short repeats kept',
   const shown = id => getComputedStyle(document.getElementById(id)).display !== 'none';
   return !shown('copy') && shown('c1200') && shown('short1') && shown('short2');
 }));
-check('Same-time copies: the one posted first (per Newest order) stays', await w.evaluate(() =>
-  getComputedStyle(document.getElementById('tieA')).display !== 'none' && getComputedStyle(document.getElementById('tieB')).display === 'none'));
+// The Newest order arrives asynchronously, so wait for its result instead of checking once.
+check('Same-time copies: the one posted first (per Newest order) stays', await w.waitForFunction(() =>
+  getComputedStyle(document.getElementById('tieA')).display !== 'none' && getComputedStyle(document.getElementById('tieB')).display === 'none',
+null, { timeout: 5000 }).then(() => true, () => false));
 check('Newest order is read only as far as needed', nextCalls.join() === 'NEWEST,P2', JSON.stringify(nextCalls));
 check('Same-time copies missing from the Newest order both stay', await w.evaluate(() => ['real1', 'real2'].every(id => getComputedStyle(document.getElementById(id)).display !== 'none')));
 // Comments loaded later are checked too (YouTube appends them before its spinner).
@@ -467,6 +469,22 @@ await l.evaluate(() => { const v = document.createElement('span'); v.id = 'vote-
 await l.waitForTimeout(400);
 const afterDraw = await visibleOrder(l);
 check('An undrawn comment is hidden at the end, then ranked once drawn', JSON.stringify(pending) === '["hidden","99999"]' && afterDraw.slice(0, 2).join() === 'hot,undrawn', JSON.stringify([pending, afterDraw.slice(0, 3)]));
+// If a comment never gets a like count (say YouTube renamed the element), it is shown after a
+// moment, ranked as 0 likes, rather than staying hidden.
+await l.evaluate(() => {
+  const t = document.getElementById('c5').cloneNode(true);
+  t.id = 'nolikes';
+  ['style', 'tt-ranked', 'tt-copy'].forEach(a => t.removeAttribute(a));
+  t.querySelector('#vote-count-middle').remove();
+  t.querySelector('#published-time-text a').setAttribute('href', '/watch?v=abc&lc=nolikes');
+  t.querySelector('#content-text span').textContent = 'Never gets a like count';
+  document.getElementById('cont').before(t);
+});
+await l.waitForTimeout(500);
+const stillHidden = await l.evaluate(() => getComputedStyle(document.getElementById('nolikes')).visibility);
+await l.waitForTimeout(2000);
+const shownLate = await l.evaluate(() => [getComputedStyle(document.getElementById('nolikes')).visibility, document.getElementById('nolikes').style.order]);
+check('A comment that never gets a like count is shown after 2 s, ranked as 0 likes', stillHidden === 'hidden' && shownLate[0] === 'visible' && shownLate[1] !== '', JSON.stringify([stillHidden, shownLate]));
 // With nothing to change in comments, YouTube is left to load them when they are scrolled to.
 await setSettings({ defaultSort: 'top' });
 await l.reload();
