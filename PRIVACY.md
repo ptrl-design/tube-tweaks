@@ -1,6 +1,6 @@
 # Tube Tweaks privacy policy
 
-_Last updated: 1 December 2026_
+_Last updated: 6 December 2026_
 
 Tube Tweaks is a Chrome extension that changes how the YouTube website looks and behaves, using the settings you choose in its popup. This policy explains what information the extension touches and what happens to it.
 
@@ -26,7 +26,9 @@ This is processed on the spot and is not stored, recorded or sent anywhere.
 ### Your YouTube subscriptions
 When "Hide low-view videos" is on and you are signed in to YouTube, the extension asks YouTube for the list of channels you subscribe to, so it never hides videos from those channels. It keeps that list in youtube.com's local storage (`tt-subs-v1`) for up to 6 hours, then asks again. The saved list is tagged with which signed-in YouTube account or channel it belongs to, so it isn't reused after you switch accounts.
 
-### Reloading comments
+### Loading and reloading comments
+When the default comment sort is Most popular or Newest, or "Hide copied comments" is on, the extension asks the YouTube page to load a video's comments as soon as the page opens, instead of waiting until you scroll down to them, so they are already sorted when you get there. This is the same request YouTube makes itself when you scroll.
+
 The Reload button above the comments asks YouTube for the comments again, in the sort you have picked, through the YouTube page itself, the same way choosing a sort in YouTube's own menu does. Nothing is stored.
 
 ### Comment order
